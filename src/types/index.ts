@@ -142,6 +142,7 @@ export interface CouponValidation {
 
 export interface StoreSettings {
   id: string
+  installmentsCount: number
   standardShippingLabel: string
   standardShippingCost: number
   branchShippingEnabled: boolean

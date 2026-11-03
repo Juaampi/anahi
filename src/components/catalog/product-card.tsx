@@ -18,7 +18,7 @@ function getStockLabel(stock: number) {
   return 'Disponible'
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, installmentsCount = 3 }: { product: Product; installmentsCount?: number }) {
   const addItem = useCartStore((state) => state.addItem)
   const firstBadge = product.badges[0]
   const hasDiscount = Boolean(product.compareAtPrice && product.compareAtPrice > product.price)
@@ -55,7 +55,7 @@ export function ProductCard({ product }: { product: Product }) {
         <p className="mt-4 text-[0.95rem] font-medium leading-7 text-[#00a651]">
           Mismo precio en
           <br />
-          3 cuotas sin interés
+          {installmentsCount} cuotas sin interés
         </p>
 
         <div className="mt-2">

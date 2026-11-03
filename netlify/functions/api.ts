@@ -1,7 +1,7 @@
 import type { Handler } from '@netlify/functions'
 import { v2 as cloudinary } from 'cloudinary'
 import crypto from 'node:crypto'
-import MercadoPagoConfig, { Preference } from 'mercadopago'
+import { MercadoPagoConfig, Preference } from 'mercadopago'
 import { ensureDatabase, getMemoryAdmin, getMemoryState } from './_lib/db'
 import { hashPassword, signAdminToken, signCustomerToken, verifyAdminToken, verifyCustomerToken, verifyPassword } from './_lib/auth'
 
@@ -55,6 +55,7 @@ type CouponInput = {
 }
 
 type SettingsInput = {
+  installmentsCount?: number
   standardShippingLabel?: string
   standardShippingCost?: number
   branchShippingEnabled?: boolean
@@ -193,6 +194,7 @@ function normalizeCoupon(row: DataRow) {
 function normalizeSettings(row: DataRow) {
   return {
     id: String(row.id || 'main'),
+    installmentsCount: Math.max(1, Number(row.installments_count ?? row.installmentsCount ?? 3)),
     standardShippingLabel: String(row.standard_shipping_label ?? row.standardShippingLabel ?? 'Envio a domicilio'),
     standardShippingCost: Number(row.standard_shipping_cost ?? row.standardShippingCost ?? 0),
     branchShippingEnabled: Boolean(row.branch_shipping_enabled ?? row.branchShippingEnabled ?? true),
@@ -239,6 +241,7 @@ async function getStoreSettings() {
   if (!rows[0]) {
     return normalizeSettings({
       id: 'main',
+      installments_count: 3,
       standard_shipping_label: 'Envio a domicilio',
       standard_shipping_cost: 0,
       branch_shipping_enabled: true,
@@ -267,10 +270,11 @@ async function saveStoreSettings(input: SettingsInput) {
 
   await sql.query(
     `INSERT INTO store_settings
-      (id, standard_shipping_label, standard_shipping_cost, branch_shipping_enabled, branch_shipping_label, branch_shipping_cost, free_shipping_enabled, free_shipping_threshold, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+      (id, installments_count, standard_shipping_label, standard_shipping_cost, branch_shipping_enabled, branch_shipping_label, branch_shipping_cost, free_shipping_enabled, free_shipping_threshold, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
      ON CONFLICT (id) DO UPDATE
-     SET standard_shipping_label = EXCLUDED.standard_shipping_label,
+     SET installments_count = EXCLUDED.installments_count,
+         standard_shipping_label = EXCLUDED.standard_shipping_label,
          standard_shipping_cost = EXCLUDED.standard_shipping_cost,
          branch_shipping_enabled = EXCLUDED.branch_shipping_enabled,
          branch_shipping_label = EXCLUDED.branch_shipping_label,
@@ -280,6 +284,7 @@ async function saveStoreSettings(input: SettingsInput) {
          updated_at = NOW()`,
     [
       'main',
+      payload.installmentsCount,
       payload.standardShippingLabel,
       payload.standardShippingCost,
       payload.branchShippingEnabled,
@@ -1104,6 +1109,19 @@ export const handler: Handler = async (event) => {
       const customer = { id: createId('customer'), name, email }
       await sql.query('INSERT INTO customers (id, name, email, password_hash) VALUES ($1, $2, $3, $4)', [customer.id, name, email, await hashPassword(body.password)])
       return json(200, { token: signCustomerToken(customer), customer, rouletteAvailable: true })
+    }
+
+    if (method === 'POST' && path === '/customers/login') {
+      const body = parseBody<{ email?: string; password?: string }>(event.body)
+      const email = (body.email || '').trim().toLowerCase()
+      if (!email || !body.password) throw new Error('Ingresa tu email y contraseña.')
+      const sql = await ensureDatabase()
+      if (!sql) throw new Error('El inicio de sesión requiere la base de datos configurada.')
+      const rows = await sql.query('SELECT id, name, email, password_hash, roulette_coupon_id FROM customers WHERE LOWER(email) = $1 LIMIT 1', [email])
+      const customer = rows[0]
+      if (!customer || !(await verifyPassword(body.password, String(customer.password_hash)))) throw new Error('Email o contraseña incorrectos.')
+      const normalized = { id: String(customer.id), name: String(customer.name), email: String(customer.email) }
+      return json(200, { token: signCustomerToken(normalized), customer: normalized, rouletteAvailable: !customer.roulette_coupon_id })
     }
 
     if (method === 'POST' && path === '/customers/roulette/spin') {

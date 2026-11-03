@@ -431,6 +431,7 @@ export const fallbackStorefront: StorefrontPayload = {
 
 export const fallbackSettings: StoreSettings = {
   id: 'main',
+  installmentsCount: 3,
   standardShippingLabel: 'Envío a domicilio',
   standardShippingCost: 0,
   branchShippingEnabled: true,

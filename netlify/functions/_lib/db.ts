@@ -13,6 +13,7 @@ const memoryState = {
   coupons: [] as Record<string, unknown>[],
   settings: {
     id: 'main',
+    installmentsCount: 3,
     standardShippingLabel: 'Envio a domicilio',
     standardShippingCost: 0,
     branchShippingEnabled: true,
@@ -133,6 +134,7 @@ export async function ensureDatabase() {
     )`,
     `CREATE TABLE IF NOT EXISTS store_settings (
       id TEXT PRIMARY KEY,
+      installments_count INTEGER NOT NULL DEFAULT 3,
       standard_shipping_label TEXT NOT NULL DEFAULT 'Envio a domicilio',
       standard_shipping_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
       branch_shipping_enabled BOOLEAN NOT NULL DEFAULT TRUE,
@@ -148,6 +150,7 @@ export async function ensureDatabase() {
     "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_method TEXT NOT NULL DEFAULT 'delivery'",
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_label TEXT',
     "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_cost NUMERIC(12,2) NOT NULL DEFAULT 0",
+    "ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS installments_count INTEGER NOT NULL DEFAULT 3",
     "ALTER TABLE categories ADD COLUMN IF NOT EXISTS site TEXT NOT NULL DEFAULT 'anahinails'",
     "ALTER TABLE categories ADD COLUMN IF NOT EXISTS subcategories JSONB NOT NULL DEFAULT '[]'::jsonb",
     "ALTER TABLE products ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'::jsonb",
@@ -219,10 +222,11 @@ export async function ensureDatabase() {
   if (!existingSettings[0]?.id) {
     await sql.query(
       `INSERT INTO store_settings
-        (id, standard_shipping_label, standard_shipping_cost, branch_shipping_enabled, branch_shipping_label, branch_shipping_cost, free_shipping_enabled, free_shipping_threshold)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        (id, installments_count, standard_shipping_label, standard_shipping_cost, branch_shipping_enabled, branch_shipping_label, branch_shipping_cost, free_shipping_enabled, free_shipping_threshold)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         'main',
+        memoryState.settings.installmentsCount,
         memoryState.settings.standardShippingLabel,
         memoryState.settings.standardShippingCost,
         memoryState.settings.branchShippingEnabled,

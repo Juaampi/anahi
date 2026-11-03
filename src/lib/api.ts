@@ -126,6 +126,10 @@ export const api = {
     request<{ token: string; customer: { id: string; name: string; email: string }; rouletteAvailable: boolean }>('/customers/register', {
       method: 'POST', body: JSON.stringify({ name, email, password }),
     }),
+  loginCustomer: (email: string, password: string) =>
+    request<{ token: string; customer: { id: string; name: string; email: string }; rouletteAvailable: boolean }>('/customers/login', {
+      method: 'POST', body: JSON.stringify({ email, password }),
+    }),
   spinRoulette: (token: string) =>
     request<{ code: string; value: number; type: 'percentage' }>('/customers/roulette/spin', {
       method: 'POST', headers: { Authorization: `Bearer ${token}` },

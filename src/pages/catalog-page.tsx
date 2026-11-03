@@ -36,6 +36,10 @@ export function CatalogPage({ site = 'anahinails' }: { site?: StoreSite }) {
       return api.products(next)
     },
   })
+  const settingsQuery = useQuery({
+    queryKey: ['store-settings'],
+    queryFn: () => api.settings(),
+  })
 
   const handleChange = (field: string, value: string | boolean) => {
     setLocalFilters((current) => ({
@@ -139,7 +143,7 @@ export function CatalogPage({ site = 'anahinails' }: { site?: StoreSite }) {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4">
-              {productQuery.data?.map((product) => <ProductCard key={product.id} product={product} />)}
+              {productQuery.data?.map((product) => <ProductCard key={product.id} product={product} installmentsCount={settingsQuery.data?.installmentsCount || 3} />)}
             </div>
             {productQuery.data?.length === 0 ? <p className="rounded-3xl bg-[var(--color-surface-card)] p-10 text-center text-[var(--color-muted)]">No encontramos productos con esos filtros.</p> : null}
           </div>

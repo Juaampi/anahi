@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Menu, Package, Settings, Shapes, ShoppingCart, TicketPercent, Trash2, X } from 'lucide-react'
+import { Copy, Menu, Package, Settings, Shapes, ShoppingCart, TicketPercent, Trash2, X } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useSEO } from '../hooks/use-seo'
@@ -82,6 +82,7 @@ const emptyCouponForm: Partial<DiscountCoupon> = {
 
 const defaultSettingsForm: StoreSettings = {
   id: 'main',
+  installmentsCount: 3,
   standardShippingLabel: 'Envío a domicilio',
   standardShippingCost: 0,
   branchShippingEnabled: true,
@@ -820,6 +821,24 @@ export function AdminDashboardPage() {
     setProductEditorOpen(true)
   }
 
+  function openDuplicateProduct(product: Product) {
+    const baseSlug = slugify(product.slug || product.name || 'producto')
+    setForm({
+      ...product,
+      id: undefined,
+      sku: '',
+      slug: `${baseSlug || 'producto'}-${Date.now().toString().slice(-6)}`,
+      name: `${product.name} copia`,
+      imageUrls: product.imageUrls?.length ? [...product.imageUrls] : [''],
+      variants: (product.variants || []).map((variant, index) => ({
+        ...variant,
+        id: `copy-${Date.now()}-${index}`,
+      })),
+    })
+    setUploadError('')
+    setProductEditorOpen(true)
+  }
+
   function openCategoryEditor(category: Category) {
     setCategoryForm(category)
     categoryMutation.reset()
@@ -1082,6 +1101,7 @@ export function AdminDashboardPage() {
                               <td className="px-5 py-4 align-top">
                                 <div className="flex justify-end gap-2">
                                   <button type="button" onClick={() => openEditProduct(product)} className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white">Editar</button>
+                                  <button type="button" onClick={() => openDuplicateProduct(product)} className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] px-3 py-2 text-xs font-semibold text-[var(--color-text)]"><Copy size={13} />Duplicar</button>
                                   <button type="button" onClick={() => deleteProductMutation.mutate(product.id)} className="rounded-full border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-600">Eliminar</button>
                                 </div>
                               </td>
@@ -1572,6 +1592,18 @@ export function AdminDashboardPage() {
                 </p>
 
                 <div className="mt-6 grid gap-4">
+                  <label>
+                    <span className="mb-2 block text-sm font-medium text-[var(--color-muted)]">Cuotas sin interés</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      value={settingsDraft.installmentsCount}
+                      onChange={(event) => setSettingsForm((current) => ({ ...(current || settingsDraft), installmentsCount: Math.max(1, Number(event.target.value) || 1) }))}
+                      className={inputClass}
+                    />
+                    <span className="mt-2 block text-xs text-[var(--color-muted)]">Se mostrará “Mismo precio en X cuotas sin interés” en los productos.</span>
+                  </label>
                   <div className="grid gap-4 md:grid-cols-2">
                     <label>
                       <span className="mb-2 block text-sm font-medium text-[var(--color-muted)]">Nombre del envío a domicilio</span>

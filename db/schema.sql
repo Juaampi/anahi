@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS detail_pedido (
 
 CREATE TABLE IF NOT EXISTS store_settings (
   id TEXT PRIMARY KEY,
+  installments_count INTEGER NOT NULL DEFAULT 3,
   standard_shipping_label TEXT NOT NULL DEFAULT 'Envio a domicilio',
   standard_shipping_cost NUMERIC(12,2) NOT NULL DEFAULT 0,
   branch_shipping_enabled BOOLEAN NOT NULL DEFAULT TRUE,
