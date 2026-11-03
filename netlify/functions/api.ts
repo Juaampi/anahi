@@ -1031,10 +1031,12 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
     },
   })
 
+  const initPoint = 'init_point' in result ? String(result.init_point || '') : ''
+  const sandboxInitPoint = 'sandbox_init_point' in result ? String(result.sandbox_init_point || '') : ''
   return {
     preferenceId: result.id,
-    initPoint: 'init_point' in result ? String(result.init_point || '') : '',
-    sandboxInitPoint: 'sandbox_init_point' in result ? String(result.sandbox_init_point || '') : '',
+    initPoint,
+    sandboxInitPoint,
   }
 }
 
