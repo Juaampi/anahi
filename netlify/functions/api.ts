@@ -1040,9 +1040,9 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
       },
       external_reference: body.orderNumber || createOrderNumber(),
       back_urls: {
-        success: withCheckoutReturnParams(process.env.CHECKOUT_SUCCESS_URL, body.orderNumber, 'success'),
-        failure: withCheckoutReturnParams(process.env.CHECKOUT_FAILURE_URL, body.orderNumber, 'cancelled'),
-        pending: withCheckoutReturnParams(process.env.CHECKOUT_PENDING_URL, body.orderNumber, 'pending'),
+        success: withCheckoutReturnParams(process.env.CHECKOUT_SUCCESS_URL, body.orderNumber, 'success', '/gracias'),
+        failure: withCheckoutReturnParams(process.env.CHECKOUT_FAILURE_URL, body.orderNumber, 'cancelled', '/checkout'),
+        pending: withCheckoutReturnParams(process.env.CHECKOUT_PENDING_URL, body.orderNumber, 'pending', '/checkout'),
       },
       auto_return: 'approved',
     },
@@ -1057,15 +1057,19 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
   }
 }
 
-function withCheckoutReturnParams(baseUrl: string | undefined, orderNumber: string | undefined, paymentState: string) {
-  if (!baseUrl) return ''
+function withCheckoutReturnParams(baseUrl: string | undefined, orderNumber: string | undefined, paymentState: string, path: string) {
+  const siteUrl = process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.VITE_SITE_URL || baseUrl
+  if (!siteUrl) return ''
   try {
-    const url = new URL(baseUrl)
+    const url = new URL(siteUrl)
+    url.pathname = path
+    url.search = ''
+    url.hash = ''
     if (orderNumber) url.searchParams.set('order', orderNumber)
     url.searchParams.set('payment', paymentState)
     return url.toString()
   } catch {
-    return baseUrl
+    return ''
   }
 }
 
