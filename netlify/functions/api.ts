@@ -83,7 +83,7 @@ type OrderPayload = {
   shippingMethod?: 'delivery' | 'branch'
   shippingCost?: number
   shippingLabel?: string
-  items: Array<{ productId: string; productName?: string; quantity: number; unitPrice: number }>
+  items: Array<{ productId: string; productName?: string; variantLabel?: string; quantity: number; unitPrice: number }>
 }
 
 const headers = {
@@ -897,8 +897,8 @@ async function createOrder(body: OrderPayload) {
 
   for (const item of body.items) {
     await sql.query(
-      'INSERT INTO detail_pedido (id, order_id, product_id, quantity, unit_price) VALUES ($1, $2, $3, $4, $5)',
-      [createId('detail'), order.id, item.productId, item.quantity, item.unitPrice],
+      'INSERT INTO detail_pedido (id, order_id, product_id, product_name, variant_label, quantity, unit_price) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [createId('detail'), order.id, item.productId, item.productName || null, item.variantLabel || null, item.quantity, item.unitPrice],
     )
   }
 
@@ -918,6 +918,30 @@ async function listOrders() {
      FROM orders
      ORDER BY created_at DESC`,
   )
+  const orderIds = rows.map((row) => String(row.id))
+  const detailRows = orderIds.length
+    ? await sql.query(
+        `SELECT d.order_id, d.product_id, COALESCE(d.product_name, p.name, 'Producto') AS product_name,
+                d.variant_label, d.quantity, d.unit_price
+         FROM detail_pedido d LEFT JOIN products p ON p.id = d.product_id
+         WHERE d.order_id IN (${orderIds.map((_, index) => `$${index + 1}`).join(', ')})
+         ORDER BY d.order_id, d.id`,
+        orderIds,
+      )
+    : []
+  const itemsByOrder = new Map<string, Array<Record<string, unknown>>>()
+  for (const detail of detailRows) {
+    const orderId = String(detail.order_id)
+    const items = itemsByOrder.get(orderId) || []
+    items.push({
+      productId: detail.product_id,
+      productName: detail.product_name,
+      variantLabel: detail.variant_label || undefined,
+      quantity: Number(detail.quantity),
+      unitPrice: Number(detail.unit_price),
+    })
+    itemsByOrder.set(orderId, items)
+  }
   return rows.map((row) => ({
     id: row.id,
     orderNumber: row.order_number,
@@ -942,7 +966,7 @@ async function listOrders() {
     total: Number(row.total),
     status: row.status,
     createdAt: row.created_at,
-    items: [],
+    items: itemsByOrder.get(String(row.id)) || [],
   }))
 }
 
@@ -1029,7 +1053,7 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
     body: {
       items: mpItems.map((item, index) => ({
         id: item.productId || `item-${index}`,
-        title: item.productName || `Producto ${index + 1}`,
+        title: `${item.productName || `Producto ${index + 1}`}${item.variantLabel ? ` - ${item.variantLabel}` : ''}`,
         quantity: item.quantity,
         unit_price: item.unitPrice,
         currency_id: 'ARS',

@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS detail_pedido (
   id TEXT PRIMARY KEY,
   order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  product_name TEXT,
+  variant_label TEXT,
   quantity INTEGER NOT NULL,
   unit_price NUMERIC(12,2) NOT NULL
 );

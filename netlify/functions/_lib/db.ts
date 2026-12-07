@@ -131,6 +131,8 @@ export async function ensureDatabase() {
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
       product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+      product_name TEXT,
+      variant_label TEXT,
       quantity INTEGER NOT NULL,
       unit_price NUMERIC(12,2) NOT NULL
     )`,
@@ -149,6 +151,8 @@ export async function ensureDatabase() {
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_id TEXT',
     "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'mercadopago'",
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT',
+    'ALTER TABLE detail_pedido ADD COLUMN IF NOT EXISTS product_name TEXT',
+    'ALTER TABLE detail_pedido ADD COLUMN IF NOT EXISTS variant_label TEXT',
     "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0",
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0',
     "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_method TEXT NOT NULL DEFAULT 'delivery'",

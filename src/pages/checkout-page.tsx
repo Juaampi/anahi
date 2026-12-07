@@ -56,7 +56,7 @@ export function CheckoutPage() {
     shippingCost: 0,
     items: items.map((item) => ({
       productId: item.product.id,
-      productName: `${item.product.name}${item.selectedVariant ? ` - ${item.selectedVariant.name || item.selectedVariant.color}` : ''}`,
+      productName: item.product.name,
       variantId: item.selectedVariant?.id,
       variantLabel: item.selectedVariant ? item.selectedVariant.name || item.selectedVariant.color : undefined,
       quantity: item.quantity,
@@ -129,8 +129,8 @@ export function CheckoutPage() {
   const returnedOrder = searchParams.get('order') || searchParams.get('external_reference')
   const completedManualOrder = confirmation?.order.paymentMethod !== 'mercadopago' ? confirmation?.order : null
   const summaryLines = completedManualOrder
-    ? completedManualOrder.items.map((item, index) => ({ id: `${item.productId}-${index}`, name: item.productName || 'Producto', quantity: item.quantity, lineTotal: item.unitPrice * item.quantity }))
-    : items.map((item) => ({ id: `${item.product.id}-${item.selectedVariant?.id || 'base'}`, name: item.product.name + (item.selectedVariant ? ` · ${item.selectedVariant.name || item.selectedVariant.color}` : ''), quantity: item.quantity, lineTotal: item.product.price * item.quantity }))
+    ? completedManualOrder.items.map((item, index) => ({ id: `${item.productId}-${index}`, name: item.productName || 'Producto', variant: item.variantLabel, quantity: item.quantity, lineTotal: item.unitPrice * item.quantity }))
+    : items.map((item) => ({ id: `${item.product.id}-${item.selectedVariant?.id || 'base'}`, name: item.product.name, variant: item.selectedVariant ? item.selectedVariant.name || item.selectedVariant.color : undefined, quantity: item.quantity, lineTotal: item.product.price * item.quantity }))
   const summarySubtotal = completedManualOrder?.subtotal ?? subtotal
   const summaryCouponDiscount = completedManualOrder ? Math.max(0, completedManualOrder.discountAmount - completedManualOrder.paymentDiscountAmount) : couponDiscountAmount
   const summaryPaymentDiscount = completedManualOrder?.paymentDiscountAmount ?? paymentDiscountAmount
@@ -290,7 +290,7 @@ export function CheckoutPage() {
             <div className="mt-6 space-y-4">
               {summaryLines.map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-3 text-sm text-[var(--color-muted)]">
-                  <span>{item.name} x {item.quantity}</span>
+                  <span>{item.name}{item.variant ? ` · ${item.variant}` : ''} x {item.quantity}</span>
                   <span>{formatCurrency(item.lineTotal)}</span>
                 </div>
               ))}
