@@ -8,6 +8,8 @@ import { useCartStore } from '../store/cart-store'
 import { paymentDiscountRate, paymentDiscountPercent, type StorePaymentMethod } from '../lib/payment-methods'
 import type { CouponValidation, Order } from '../types'
 
+type CheckoutResult = { order: Order; whatsappUrl?: string; initPoint?: string; message: string }
+
 export function CheckoutPage() {
   useSEO({ title: 'Checkout' })
   const { items, clearCart } = useCartStore()
@@ -63,9 +65,9 @@ export function CheckoutPage() {
   }
 
   const checkoutMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (): Promise<CheckoutResult> => {
       const created = await api.createOrder(payload)
-      if (paymentMethod !== 'mercadopago') return { ...created, message: '' }
+      if (paymentMethod !== 'mercadopago') return { ...created, initPoint: undefined, message: '' }
       try {
         const preference = await api.createPreference({ ...payload, orderNumber: created.order.orderNumber })
         return { ...created, initPoint: preference.initPoint, message: '' }
