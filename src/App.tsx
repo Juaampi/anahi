@@ -18,6 +18,7 @@ import { useCartStore } from './store/cart-store'
 import { useTheme } from './hooks/use-theme'
 import { IntroSelectorPage } from './pages/intro-selector-page'
 import { WelcomeRoulettePage } from './pages/welcome-roulette-page'
+import { PaymentReturnPage } from './pages/payment-return-page'
 
 function ScrollToTop() {
   const { pathname, search } = useLocation()
@@ -54,19 +55,7 @@ function Shell() {
             <Route path="/carrito" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/bienvenida" element={<WelcomeRoulettePage />} />
-            <Route
-              path="/gracias"
-              element={
-                <StaticPage
-                  eyebrow="Pedido"
-                  title="Gracias por tu compra"
-                  paragraphs={[
-                    'Tu pedido fue registrado correctamente y la tienda queda lista para continuar el seguimiento desde el panel administrador.',
-                    'Si activas el contacto por WhatsApp, tambien podes usar ese canal para confirmar detalles de envio, stock o combinaciones.',
-                  ]}
-                />
-              }
-            />
+            <Route path="/gracias" element={<PaymentReturnPage />} />
             <Route
               path="/sobre-la-marca"
               element={

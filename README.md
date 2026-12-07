@@ -41,6 +41,8 @@ anahi-nails-diamond/
 - Detalle de producto con galería, stock, cantidad, agregar al carrito y contacto por WhatsApp.
 - Carrito funcional con persistencia en `localStorage`.
 - Checkout con formulario completo de comprador.
+- Selector de Mercado Pago, efectivo y transferencia; efectivo y transferencia aplican sus descuentos y quedan pendientes de confirmación manual.
+- Los pedidos se registran antes de redirigir a Mercado Pago y el carrito solo se vacía al volver con pago aprobado.
 - Creación de pedidos y estructura preparada para generar preferencia de Mercado Pago.
 - Panel admin con login simple, ABM de productos, ABM de categorías y gestión de pedidos.
 - Subida de imágenes a Cloudinary desde admin mediante firma server-side.

@@ -67,7 +67,9 @@ export interface CheckoutInput {
   postalCode: string
   notes?: string
   sendWhatsAppSummary?: boolean
+  paymentMethod: 'mercadopago' | 'cash' | 'transfer'
   couponCode?: string
+  orderNumber?: string
   shippingMethod?: 'delivery' | 'branch'
   shippingCost?: number
   shippingLabel?: string
@@ -77,9 +79,10 @@ export interface CheckoutInput {
 export interface Order extends CheckoutInput {
   id: string
   orderNumber: string
-  status: 'pending' | 'paid' | 'packing' | 'shipped' | 'cancelled'
+  status: 'pending' | 'pending_payment_confirmation' | 'paid' | 'packing' | 'shipped' | 'cancelled'
   subtotal: number
   discountAmount: number
+  paymentDiscountAmount: number
   shippingMethod: 'delivery' | 'branch'
   shippingCost: number
   shippingLabel?: string

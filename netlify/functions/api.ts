@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import { MercadoPagoConfig, Preference } from 'mercadopago'
 import { ensureDatabase, getMemoryAdmin, getMemoryState } from './_lib/db'
 import { hashPassword, signAdminToken, signCustomerToken, verifyAdminToken, verifyCustomerToken, verifyPassword } from './_lib/auth'
+import { paymentDiscountRate } from '../../src/lib/payment-methods'
 
 type ProductInput = {
   id?: string
@@ -76,6 +77,8 @@ type OrderPayload = {
   postalCode: string
   notes?: string
   sendWhatsAppSummary?: boolean
+  paymentMethod?: 'mercadopago' | 'cash' | 'transfer'
+  orderNumber?: string
   couponCode?: string
   shippingMethod?: 'delivery' | 'branch'
   shippingCost?: number
@@ -831,7 +834,10 @@ async function createOrder(body: OrderPayload) {
     throw new Error(couponValidation.message || 'No se pudo aplicar el cupon.')
   }
 
-  const shipping = resolveShippingCost(body.shippingMethod, couponValidation.total, settings)
+  const paymentMethod = body.paymentMethod === 'cash' || body.paymentMethod === 'transfer' ? body.paymentMethod : 'mercadopago'
+  const paymentDiscountAmount = roundMoney(couponValidation.total * paymentDiscountRate[paymentMethod])
+  const discountedTotal = roundMoney(couponValidation.total - paymentDiscountAmount)
+  const shipping = resolveShippingCost(body.shippingMethod, discountedTotal, settings)
 
   const order = {
     id: createId('order'),
@@ -842,10 +848,12 @@ async function createOrder(body: OrderPayload) {
     shippingCost: shipping.shippingCost,
     couponCode: couponValidation.valid ? couponValidation.coupon?.code : undefined,
     couponId: couponValidation.valid ? couponValidation.coupon?.id : undefined,
-    status: 'pending',
+    paymentMethod,
+    status: paymentMethod === 'mercadopago' ? 'pending' : 'pending_payment_confirmation',
     subtotal,
-    discountAmount: couponValidation.discountAmount,
-    total: roundMoney(couponValidation.total + shipping.shippingCost),
+    discountAmount: roundMoney(couponValidation.discountAmount + paymentDiscountAmount),
+    paymentDiscountAmount,
+    total: roundMoney(discountedTotal + shipping.shippingCost),
     createdAt: new Date().toISOString(),
   }
 
@@ -859,8 +867,8 @@ async function createOrder(body: OrderPayload) {
 
   await sql.query(
     `INSERT INTO orders
-      (id, order_number, customer_name, email, phone, address, city, province, postal_code, notes, send_whatsapp_summary, coupon_id, coupon_code, subtotal, discount_amount, shipping_method, shipping_label, shipping_cost, total, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+      (id, order_number, customer_name, email, phone, address, city, province, postal_code, notes, send_whatsapp_summary, payment_method, coupon_id, coupon_code, subtotal, discount_amount, payment_discount_amount, shipping_method, shipping_label, shipping_cost, total, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
     [
       order.id,
       order.orderNumber,
@@ -873,10 +881,12 @@ async function createOrder(body: OrderPayload) {
       order.postalCode,
       order.notes || '',
       Boolean(order.sendWhatsAppSummary),
+      order.paymentMethod,
       order.couponId || null,
       order.couponCode || null,
       order.subtotal,
       order.discountAmount,
+      order.paymentDiscountAmount,
       order.shippingMethod,
       order.shippingLabel || null,
       order.shippingCost,
@@ -904,7 +914,7 @@ async function listOrders() {
   if (!sql) return getMemoryState().orders
   const rows = await sql.query(
     `SELECT id, order_number, customer_name, email, phone, address, city, province, postal_code, notes,
-            send_whatsapp_summary, coupon_id, coupon_code, subtotal, discount_amount, shipping_method, shipping_label, shipping_cost, total, status, created_at
+            send_whatsapp_summary, payment_method, coupon_id, coupon_code, subtotal, discount_amount, payment_discount_amount, shipping_method, shipping_label, shipping_cost, total, status, created_at
      FROM orders
      ORDER BY created_at DESC`,
   )
@@ -920,10 +930,12 @@ async function listOrders() {
     postalCode: row.postal_code,
     notes: row.notes,
     sendWhatsAppSummary: row.send_whatsapp_summary,
+    paymentMethod: row.payment_method || 'mercadopago',
     couponId: row.coupon_id,
     couponCode: row.coupon_code,
     subtotal: Number(row.subtotal),
     discountAmount: Number(row.discount_amount || 0),
+    paymentDiscountAmount: Number(row.payment_discount_amount || 0),
     shippingMethod: row.shipping_method || 'delivery',
     shippingLabel: row.shipping_label || undefined,
     shippingCost: Number(row.shipping_cost || 0),
@@ -943,7 +955,7 @@ async function updateOrderStatus(id: string, status: string) {
   }
   await sql.query('UPDATE orders SET status = $1 WHERE id = $2', [status, id])
   const rows = await sql.query(
-    'SELECT id, order_number, customer_name, email, phone, address, city, province, postal_code, notes, send_whatsapp_summary, coupon_id, coupon_code, subtotal, discount_amount, shipping_method, shipping_label, shipping_cost, total, status, created_at FROM orders WHERE id = $1',
+    'SELECT id, order_number, customer_name, email, phone, address, city, province, postal_code, notes, send_whatsapp_summary, payment_method, coupon_id, coupon_code, subtotal, discount_amount, payment_discount_amount, shipping_method, shipping_label, shipping_cost, total, status, created_at FROM orders WHERE id = $1',
     [id],
   )
   const row = rows[0]
@@ -959,10 +971,12 @@ async function updateOrderStatus(id: string, status: string) {
     postalCode: row.postal_code,
     notes: row.notes,
     sendWhatsAppSummary: row.send_whatsapp_summary,
+    paymentMethod: row.payment_method || 'mercadopago',
     couponId: row.coupon_id,
     couponCode: row.coupon_code,
     subtotal: Number(row.subtotal),
     discountAmount: Number(row.discount_amount || 0),
+    paymentDiscountAmount: Number(row.payment_discount_amount || 0),
     shippingMethod: row.shipping_method || 'delivery',
     shippingLabel: row.shipping_label || undefined,
     shippingCost: Number(row.shipping_cost || 0),
@@ -983,7 +997,10 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
     throw new Error(couponValidation.message || 'No se pudo aplicar el cupon.')
   }
 
-  const shipping = resolveShippingCost(body.shippingMethod, couponValidation.total, settings)
+  const paymentMethod = body.paymentMethod === 'cash' || body.paymentMethod === 'transfer' ? body.paymentMethod : 'mercadopago'
+  const paymentDiscountAmount = roundMoney(couponValidation.total * paymentDiscountRate[paymentMethod])
+  const discountedTotal = roundMoney(couponValidation.total - paymentDiscountAmount)
+  const shipping = resolveShippingCost(body.shippingMethod, discountedTotal, settings)
 
   if (!process.env.MERCADOPAGO_ACCESS_TOKEN) {
     return { preferenceId: 'pending-config', initPoint: '', sandboxInitPoint: '' }
@@ -994,7 +1011,7 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
     options: { timeout: 5000 },
   })
   const preference = new Preference(client)
-  const pricedItems = buildPreferenceItems(body.items, subtotal, couponValidation.discountAmount)
+  const pricedItems = buildPreferenceItems(body.items, subtotal, roundMoney(couponValidation.discountAmount + paymentDiscountAmount))
   const mpItems =
     shipping.shippingCost > 0
       ? [
@@ -1021,11 +1038,11 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
         name: body.customerName,
         email: body.email,
       },
-      external_reference: createOrderNumber(),
+      external_reference: body.orderNumber || createOrderNumber(),
       back_urls: {
-        success: process.env.CHECKOUT_SUCCESS_URL || '',
-        failure: process.env.CHECKOUT_FAILURE_URL || '',
-        pending: process.env.CHECKOUT_PENDING_URL || '',
+        success: withCheckoutReturnParams(process.env.CHECKOUT_SUCCESS_URL, body.orderNumber, 'success'),
+        failure: withCheckoutReturnParams(process.env.CHECKOUT_FAILURE_URL, body.orderNumber, 'cancelled'),
+        pending: withCheckoutReturnParams(process.env.CHECKOUT_PENDING_URL, body.orderNumber, 'pending'),
       },
       auto_return: 'approved',
     },
@@ -1040,9 +1057,22 @@ async function generateMercadoPagoPreference(body: OrderPayload) {
   }
 }
 
-function getWhatsAppOrderLink(order: { orderNumber: string; customerName: string; total: number }) {
+function withCheckoutReturnParams(baseUrl: string | undefined, orderNumber: string | undefined, paymentState: string) {
+  if (!baseUrl) return ''
+  try {
+    const url = new URL(baseUrl)
+    if (orderNumber) url.searchParams.set('order', orderNumber)
+    url.searchParams.set('payment', paymentState)
+    return url.toString()
+  } catch {
+    return baseUrl
+  }
+}
+
+function getWhatsAppOrderLink(order: { orderNumber: string; customerName: string; total: number; paymentMethod?: string }) {
   const number = process.env.VITE_WHATSAPP_NUMBER || process.env.WHATSAPP_NUMBER || '5490000000000'
-  const message = `Hola! Quiero confirmar el pedido ${order.orderNumber} de ${order.customerName}. Total: $${order.total}.`
+  const paymentMethod = order.paymentMethod === 'cash' ? 'efectivo en el local' : order.paymentMethod === 'transfer' ? 'transferencia' : 'Mercado Pago'
+  const message = `Hola! Quiero coordinar el pago del pedido ${order.orderNumber} de ${order.customerName}. Medio elegido: ${paymentMethod}. Total: $${order.total}.`
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
 }
 

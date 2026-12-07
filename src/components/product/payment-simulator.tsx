@@ -1,8 +1,9 @@
 import { formatCurrency } from '../../lib/utils'
+import { paymentDiscountRate } from '../../lib/payment-methods'
 
 export function PaymentSimulator({ price }: { price: number }) {
-  const cashPrice = price * 0.85
-  const transferPrice = price * 0.95
+  const cashPrice = price * (1 - paymentDiscountRate.cash)
+  const transferPrice = price * (1 - paymentDiscountRate.transfer)
   const installmentPrice = price / 3
 
   return (
@@ -36,7 +37,7 @@ export function PaymentSimulator({ price }: { price: number }) {
         </article>
       </div>
       <p className="mt-4 text-sm text-[var(--color-muted)]">
-        El descuento se aplica según el medio de pago elegido al finalizar la compra.
+        Los descuentos se aplican al elegir efectivo o transferencia durante el checkout. El pedido queda pendiente hasta que se confirme el pago.
       </p>
     </section>
   )
